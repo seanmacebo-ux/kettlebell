@@ -1,4 +1,4 @@
-import { EXERCISES, SESSIONS, WARMUP, TIMER_CONFIGS, BELLS, BASELINE_TARGETS } from './exercises.js';
+import { EXERCISES, SESSIONS, WARMUP, TIMER_CONFIGS, BELLS, BASELINE_TARGETS, MUSCLE_GROUPS, WEEKLY_BASELINE } from './exercises.js';
 
 // ============================================================
 // STATE
@@ -36,12 +36,22 @@ const state = {
 // ============================================================
 function loadData() {
   try {
-    return JSON.parse(localStorage.getItem('kb-data')) || defaultData();
+    const data = JSON.parse(localStorage.getItem('kb-data')) || defaultData();
+    return migrateData(data);
   } catch { return defaultData(); }
 }
 
 function defaultData() {
-  return { workouts: [], nextSession: 'A', blockWeek: 1 };
+  return { version: 2, workouts: [], nextSession: 'A', blockWeek: 1, rotationCount: 0 };
+}
+
+function migrateData(data) {
+  if (!data.version || data.version < 2) {
+    data.version = 2;
+    if (data.rotationCount === undefined) data.rotationCount = 0;
+    saveData(data);
+  }
+  return data;
 }
 
 function saveData(data) {
@@ -106,26 +116,30 @@ function getMuscleCoverage() {
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
 
-  const coverage = {};
-  const muscleGroups = [
-    'Post. Power', 'Chest', 'Back', 'Quads',
-    'Post. Hyp.', 'Shoulders', 'Biceps', 'Triceps', 'Core'
-  ];
-
-  muscleGroups.forEach(m => coverage[m] = 0);
+  const stimulus = {};
+  MUSCLE_GROUPS.forEach(m => stimulus[m] = 0);
 
   data.workouts
     .filter(w => new Date(w.date) >= weekAgo)
     .forEach(w => {
       w.exercises.forEach(e => {
         const ex = EXERCISES[e.exerciseId];
-        if (ex && coverage.hasOwnProperty(ex.muscleShort)) {
-          coverage[ex.muscleShort]++;
+        if (!ex || !ex.muscles) return;
+        for (const [muscle, intensity] of Object.entries(ex.muscles)) {
+          if (stimulus.hasOwnProperty(muscle)) {
+            stimulus[muscle] += intensity;
+          }
         }
       });
     });
 
-  return { coverage, muscleGroups };
+  // Normalize against weekly baseline
+  const coverage = {};
+  MUSCLE_GROUPS.forEach(m => {
+    coverage[m] = Math.min(1, stimulus[m] / (WEEKLY_BASELINE[m] || 1));
+  });
+
+  return { coverage, muscleGroups: MUSCLE_GROUPS, raw: stimulus };
 }
 
 // Per-exercise best tracking for PR detection
@@ -204,34 +218,52 @@ function vibrate(pattern) {
 // ============================================================
 // VIDEO MODAL
 // ============================================================
-function openVideoModal(url) {
-  // Convert TikTok URL to embed URL
-  const videoId = url.split('/video/')[1]?.split('?')[0];
-  if (!videoId) {
-    window.open(url, '_blank');
+function openVideoModal(videoSrc, fallbackUrl, aspect) {
+  if (!videoSrc && !fallbackUrl) return;
+
+  // If no local video, fall back to opening URL in browser
+  const isLocal = videoSrc && !videoSrc.startsWith('http');
+  if (!isLocal && fallbackUrl) {
+    window.open(fallbackUrl, '_blank');
     return;
   }
-  const embedUrl = `https://www.tiktok.com/embed/v2/${videoId}`;
 
+  const isPortrait = aspect !== 'landscape';
   const overlay = document.createElement('div');
   overlay.className = 'video-modal-overlay';
   overlay.innerHTML = `
-    <div class="video-modal">
-      <button class="video-modal-close" id="video-modal-close">&times;</button>
-      <iframe src="${embedUrl}" allowfullscreen allow="encrypted-media" class="video-modal-iframe"></iframe>
-      <a href="${url}" target="_blank" class="video-modal-link">Open in TikTok</a>
+    <div class="video-modal ${isPortrait ? 'video-portrait' : 'video-landscape'}">
+      <button class="video-modal-close">&times;</button>
+      <video
+        class="video-modal-player"
+        src="${videoSrc}"
+        controls
+        playsinline
+        preload="metadata"
+      ></video>
     </div>
   `;
 
   document.body.appendChild(overlay);
 
-  // Close handlers
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
+  const video = overlay.querySelector('video');
+
+  // Handle missing video file — fall back to external URL
+  video.addEventListener('error', () => {
+    if (fallbackUrl) {
       overlay.remove();
+      window.open(fallbackUrl, '_blank');
     }
   });
-  document.getElementById('video-modal-close').onclick = () => overlay.remove();
+
+  video.play().catch(() => {});
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) { video.pause(); overlay.remove(); }
+  });
+  overlay.querySelector('.video-modal-close').onclick = () => {
+    video.pause(); overlay.remove();
+  };
 }
 
 // ============================================================
@@ -369,16 +401,16 @@ function renderHome() {
     startWorkout(stats.nextSession);
   };
 
-  // Muscle coverage
+  // Muscle coverage (intensity-weighted)
   const { coverage, muscleGroups } = getMuscleCoverage();
-  const maxHits = Math.max(1, ...Object.values(coverage));
   document.getElementById('muscle-grid').innerHTML = muscleGroups.map(m => {
-    const hits = coverage[m] || 0;
-    const pct = Math.round((hits / maxHits) * 100);
+    const pct = Math.round((coverage[m] || 0) * 100);
+    const level = pct >= 80 ? 'high' : pct >= 40 ? 'mid' : pct > 0 ? 'low' : '';
     return `
-      <div class="muscle-cell ${hits > 0 ? 'hit' : ''}">
+      <div class="muscle-cell ${level}">
         <div class="muscle-cell-name">${m}</div>
         <div class="muscle-cell-bar"><div class="muscle-cell-fill" style="width:${pct}%"></div></div>
+        <div class="muscle-cell-pct">${pct}%</div>
       </div>
     `;
   }).join('');
@@ -592,7 +624,7 @@ function nextExercise() {
   const config = EXERCISES[exercise.id];
   state.selectedWeight = exercise.weight;
 
-  if (config.timerType === 'continuous') {
+  if (config.timerType === 'continuous' || config.timerType === 'carry') {
     state.totalRounds = 1;
   } else {
     state.totalRounds = TIMER_CONFIGS.intervals.rounds;
@@ -629,7 +661,7 @@ function showTransitionRest() {
         <span class="meta-tag meta-tag-muscle">${config.muscleShort}</span>
         <span class="meta-tag meta-tag-tempo">${config.tempo}</span>
       </div>
-      ${config.video ? `<button class="btn-video" id="btn-transition-video" data-url="${config.video}" style="margin-top:12px">
+      ${config.video ? `<button class="btn-video" id="btn-transition-video" data-video="${config.video}" data-fallback="${config.videoUrl || ''}" data-aspect="${config.videoAspect || 'portrait'}" style="margin-top:12px">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
         Watch Form Video
       </button>` : ''}
@@ -655,7 +687,7 @@ function showTransitionRest() {
   `;
 
   const transVideoBtn = document.getElementById('btn-transition-video');
-  if (transVideoBtn) transVideoBtn.onclick = () => openVideoModal(transVideoBtn.dataset.url);
+  if (transVideoBtn) transVideoBtn.onclick = () => openVideoModal(transVideoBtn.dataset.video, transVideoBtn.dataset.fallback, transVideoBtn.dataset.aspect);
 
   document.getElementById('btn-skip-rest').onclick = () => {
     stopTimer();
@@ -700,12 +732,14 @@ function startAutoFlow() {
 function renderExerciseView() {
   const exercise = getCurrentExercise();
   const config = EXERCISES[exercise.id];
-  const isContinuous = config.timerType === 'continuous';
+  const isContinuous = config.timerType === 'continuous' || config.timerType === 'carry';
   const isCore = config.muscle === 'Core';
+  const isCarry = config.timerType === 'carry';
   const isUnilateral = !config.bilateral && config.handProtocol === 'complete-one-side';
 
   let timerLabel;
-  if (isCore) timerLabel = TIMER_CONFIGS.core.label;
+  if (isCarry) timerLabel = TIMER_CONFIGS.carry.label;
+  else if (isCore) timerLabel = TIMER_CONFIGS.core.label;
   else if (isContinuous) timerLabel = TIMER_CONFIGS.continuous.label;
   else timerLabel = TIMER_CONFIGS.intervals.label;
 
@@ -769,7 +803,7 @@ function renderExerciseView() {
         <span class="meta-tag meta-tag-timer">${timerLabel}</span>
       </div>
       ${handHtml}
-      ${config.video ? `<button class="btn-video" id="btn-video" data-url="${config.video}">
+      ${config.video ? `<button class="btn-video" id="btn-video" data-video="${config.video}" data-fallback="${config.videoUrl || ''}" data-aspect="${config.videoAspect || 'portrait'}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
         Watch Form Video
       </button>` : ''}
@@ -818,7 +852,7 @@ function renderExerciseView() {
 
   // Bind events
   const videoBtn = document.getElementById('btn-video');
-  if (videoBtn) videoBtn.onclick = () => openVideoModal(videoBtn.dataset.url);
+  if (videoBtn) videoBtn.onclick = () => openVideoModal(videoBtn.dataset.video, videoBtn.dataset.fallback, videoBtn.dataset.aspect);
   document.getElementById('cues-btn').onclick = toggleCues;
   document.getElementById('btn-skip').onclick = skipExercise;
   document.getElementById('btn-timer').onclick = handleTimerBtn;
@@ -885,7 +919,7 @@ function skipExercise() {
 function saveAndNext() {
   const exercise = getCurrentExercise();
   const config = EXERCISES[exercise.id];
-  const isContinuous = config.timerType === 'continuous';
+  const isContinuous = config.timerType === 'continuous' || config.timerType === 'carry';
 
   let reps = [];
   let totalReps = 0;
@@ -915,6 +949,12 @@ function saveAndNext() {
 // ============================================================
 // TIMER
 // ============================================================
+function getContinuousDuration(config) {
+  if (config.timerType === 'carry') return TIMER_CONFIGS.carry.totalDuration;
+  if (config.muscle === 'Core') return TIMER_CONFIGS.core.totalDuration;
+  return TIMER_CONFIGS.continuous.totalDuration;
+}
+
 function startTimerTick(duration, phase) {
   clearInterval(state.timerInterval);
   state.timerRemaining = duration;
@@ -975,8 +1015,8 @@ function onTimerComplete() {
     const config = exercise ? EXERCISES[exercise.id] : null;
     if (!config) return;
 
-    if (config.timerType === 'continuous') {
-      const duration = config.muscle === 'Core' ? TIMER_CONFIGS.core.totalDuration : TIMER_CONFIGS.continuous.totalDuration;
+    if (config.timerType === 'continuous' || config.timerType === 'carry') {
+      const duration = getContinuousDuration(config);
       playWorkBeep();
       vibrate([100, 50, 100]);
       startTimerTick(duration, 'work');
@@ -999,7 +1039,7 @@ function onTimerComplete() {
 
   const isUnilateral = !config.bilateral && config.handProtocol === 'complete-one-side';
 
-  if (config.timerType === 'continuous') {
+  if (config.timerType === 'continuous' || config.timerType === 'carry') {
     // Check if unilateral and first side
     if (isUnilateral && state.handSide === 0) {
       state.handSide = 1;
@@ -1008,7 +1048,7 @@ function onTimerComplete() {
       vibrate([200, 100, 200, 100, 200]);
       showHandSwitchPrompt('Switch Sides!', 'Same thing, other side', () => {
         // Restart the same timer for side 2
-        const duration = config.muscle === 'Core' ? TIMER_CONFIGS.core.totalDuration : TIMER_CONFIGS.continuous.totalDuration;
+        const duration = getContinuousDuration(config);
         playWorkBeep();
         vibrate([100, 50, 100]);
         startTimerTick(duration, 'work');
@@ -1096,8 +1136,8 @@ function handleTimerBtn() {
     state.handSide = 0;
     state.continuousSwitchDone = false;
 
-    if (config.timerType === 'continuous') {
-      const duration = config.muscle === 'Core' ? TIMER_CONFIGS.core.totalDuration : TIMER_CONFIGS.continuous.totalDuration;
+    if (config.timerType === 'continuous' || config.timerType === 'carry') {
+      const duration = getContinuousDuration(config);
       playWorkBeep();
       vibrate([100, 50, 100]);
       startTimerTick(duration, 'work');
@@ -1314,17 +1354,21 @@ function showComplete() {
 
     data.workouts.push(workout);
 
-    // Advance session rotation
-    const rotation = ['A', 'B', 'C'];
+    // Advance session rotation (A-E)
+    const rotation = ['A', 'B', 'C', 'D', 'E'];
     const idx = rotation.indexOf(state.workout.sessionKey);
-    data.nextSession = rotation[(idx + 1) % 3];
+    data.nextSession = rotation[(idx + 1) % rotation.length];
 
-    // Block week logic
-    const blockWorkouts = data.workouts.filter(w => w.blockWeek === data.blockWeek).length;
-    if (blockWorkouts >= 3 && data.blockWeek < 4) {
-      data.blockWeek++;
-    } else if (data.blockWeek >= 4 && blockWorkouts >= 3) {
-      data.blockWeek = 1;
+    // Block week logic — advances after completing one full rotation (5 sessions)
+    if (data.rotationCount === undefined) data.rotationCount = 0;
+    data.rotationCount++;
+    if (data.rotationCount >= rotation.length) {
+      data.rotationCount = 0;
+      if (data.blockWeek >= 4) {
+        data.blockWeek = 1;
+      } else {
+        data.blockWeek++;
+      }
     }
 
     saveData(data);
@@ -1341,13 +1385,15 @@ function renderExercises(query) {
   const groups = {};
 
   for (const [id, ex] of Object.entries(EXERCISES)) {
-    if (ex.muscle === 'Warm-Up') continue; // Skip warmup exercise from library
+    if (ex.muscle === 'Warm-Up') continue;
     if (query) {
       const q = query.toLowerCase();
-      if (!ex.name.toLowerCase().includes(q) && !ex.muscle.toLowerCase().includes(q)) continue;
+      const muscleMatch = ex.muscles ? Object.keys(ex.muscles).some(m => m.toLowerCase().includes(q)) : false;
+      if (!ex.name.toLowerCase().includes(q) && !ex.muscle.toLowerCase().includes(q) && !muscleMatch) continue;
     }
-    if (!groups[ex.muscle]) groups[ex.muscle] = [];
-    groups[ex.muscle].push({ id, ...ex });
+    const groupKey = ex.muscle || 'Other';
+    if (!groups[groupKey]) groups[groupKey] = [];
+    groups[groupKey].push({ id, ...ex });
   }
 
   if (Object.keys(groups).length === 0) {
@@ -1390,7 +1436,7 @@ function showExerciseDetail(id) {
       ${config.handProtocol ? `
         <div class="hand-badge" style="margin-top:12px">${handProtocolLabel(config.handProtocol)}</div>
       ` : ''}
-      ${config.video ? `<button class="btn-video" id="btn-detail-video" data-url="${config.video}" style="margin-top:12px">
+      ${config.video ? `<button class="btn-video" id="btn-detail-video" data-video="${config.video}" data-fallback="${config.videoUrl || ''}" data-aspect="${config.videoAspect || 'portrait'}" style="margin-top:12px">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
         Watch Form Video
       </button>` : ''}
@@ -1409,7 +1455,7 @@ function showExerciseDetail(id) {
 
   document.getElementById('ex-back').onclick = () => renderExercises(document.getElementById('search-input').value);
   const detailVideoBtn = document.getElementById('btn-detail-video');
-  if (detailVideoBtn) detailVideoBtn.onclick = () => openVideoModal(detailVideoBtn.dataset.url);
+  if (detailVideoBtn) detailVideoBtn.onclick = () => openVideoModal(detailVideoBtn.dataset.video, detailVideoBtn.dataset.fallback, detailVideoBtn.dataset.aspect);
 }
 
 // ============================================================
@@ -1419,7 +1465,9 @@ function renderProgress() {
   const data = loadData();
   const container = document.getElementById('progress-container');
 
-  // Block overview
+  // Block overview with rotation progress
+  const rotationCount = data.rotationCount || 0;
+  const rotationLabels = ['A', 'B', 'C', 'D', 'E'];
   let blockHtml = `
     <div class="block-overview">
       <div class="input-label" style="margin-bottom:10px">Training Block</div>
@@ -1436,6 +1484,12 @@ function renderProgress() {
           `;
         }).join('')}
       </div>
+      <div class="rotation-progress">
+        <div class="input-label" style="margin-top:12px;margin-bottom:6px">Rotation Progress</div>
+        <div class="rotation-dots">
+          ${rotationLabels.map((l, i) => `<div class="rotation-dot ${i < rotationCount ? 'done' : i === rotationCount ? 'next' : ''}">${l}</div>`).join('')}
+        </div>
+      </div>
     </div>
   `;
 
@@ -1451,9 +1505,11 @@ function renderProgress() {
   `;
 
   if (data.workouts.length === 0) {
+    const calendarHtml = renderCalendarHeatMap(data);
     container.innerHTML = `
       ${actionsHtml}
       ${blockHtml}
+      ${calendarHtml}
       <div class="empty-state">
         <p class="empty-state-text">No workouts logged yet.</p>
         <p class="empty-state-text">Complete your first session to see progress.</p>
@@ -1506,8 +1562,105 @@ function renderProgress() {
     `;
   }).join('');
 
-  container.innerHTML = actionsHtml + blockHtml + historyHtml;
+  // Calendar heat map + adherence
+  const calendarHtml = renderCalendarHeatMap(data);
+  const adherenceHtml = renderWeeklyAdherence(data);
+
+  container.innerHTML = actionsHtml + blockHtml + calendarHtml + adherenceHtml + historyHtml;
   bindProgressActions();
+}
+
+function renderCalendarHeatMap(data) {
+  const weeks = 12;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Build map of date -> session info
+  const dayMap = {};
+  data.workouts.forEach(w => {
+    const key = w.date.split('T')[0];
+    if (!dayMap[key]) dayMap[key] = [];
+    dayMap[key].push(w.session);
+  });
+
+  // Start from (weeks) ago, aligned to Sunday
+  const startDate = new Date(today);
+  startDate.setDate(startDate.getDate() - (weeks * 7) + (7 - today.getDay()));
+
+  const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  let cellsHtml = '';
+
+  for (let day = 0; day < 7; day++) {
+    cellsHtml += `<div class="cal-label">${dayLabels[day]}</div>`;
+    for (let week = 0; week < weeks; week++) {
+      const d = new Date(startDate);
+      d.setDate(d.getDate() + week * 7 + day);
+      const key = d.toISOString().split('T')[0];
+      const sessions = dayMap[key];
+      const isFuture = d > today;
+      const level = isFuture ? 'future' : sessions ? 'active' : 'empty';
+      const tip = sessions ? `Session ${sessions.join(', ')}` : '';
+      cellsHtml += `<div class="cal-cell ${level}" title="${tip}"></div>`;
+    }
+  }
+
+  return `
+    <div class="card">
+      <div class="card-top">
+        <span class="card-label">Activity</span>
+        <span class="card-sub">Last ${weeks} weeks</span>
+      </div>
+      <div class="cal-grid" style="grid-template-columns: 20px repeat(${weeks}, 1fr);">
+        ${cellsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderWeeklyAdherence(data) {
+  const numWeeks = 8;
+  const weeks = [];
+
+  for (let i = numWeeks - 1; i >= 0; i--) {
+    const weekEnd = new Date();
+    weekEnd.setDate(weekEnd.getDate() - (i * 7));
+    weekEnd.setHours(23, 59, 59, 999);
+    const weekStart = new Date(weekEnd);
+    weekStart.setDate(weekStart.getDate() - 6);
+    weekStart.setHours(0, 0, 0, 0);
+
+    const count = data.workouts.filter(w => {
+      const d = new Date(w.date);
+      return d >= weekStart && d <= weekEnd;
+    }).length;
+
+    const label = weekStart.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    weeks.push({ label, count, target: 3 });
+  }
+
+  const barsHtml = weeks.map(w => {
+    const pct = Math.min(100, Math.round((w.count / w.target) * 100));
+    const color = w.count >= w.target ? 'var(--green)' : w.count > 0 ? 'var(--blue)' : 'var(--bg-input)';
+    return `
+      <div class="adherence-row">
+        <span class="adherence-label">${w.label}</span>
+        <div class="adherence-bar">
+          <div class="adherence-fill" style="width:${pct}%;background:${color}"></div>
+        </div>
+        <span class="adherence-count">${w.count}/${w.target}</span>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="card">
+      <div class="card-top">
+        <span class="card-label">Weekly Sessions</span>
+        <span class="card-sub">Target: 3/week</span>
+      </div>
+      ${barsHtml}
+    </div>
+  `;
 }
 
 function buildPRMap(workouts) {
