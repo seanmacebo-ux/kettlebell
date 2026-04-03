@@ -364,56 +364,98 @@ function navigate(view) {
 // ============================================================
 // RENDER: HOME
 // ============================================================
+// Muscle group color map
+const MG_COLORS = {
+  'Glutes': 'var(--mg-glutes)', 'Hamstrings': 'var(--mg-hamstrings)',
+  'Quads': 'var(--mg-quads)', 'Core': 'var(--mg-core)', 'Chest': 'var(--mg-chest)',
+  'Back/Lats': 'var(--mg-back)', 'Shoulders': 'var(--mg-shoulders)',
+  'Biceps': 'var(--mg-biceps)', 'Triceps': 'var(--mg-triceps)', 'Forearms': 'var(--mg-forearms)'
+};
+
 function renderHome() {
   const stats = getStats();
   const data = loadData();
   const session = SESSIONS[stats.nextSession];
+  const container = document.getElementById('home-container');
 
   // Header badges
   document.getElementById('header-session-badge').textContent = `Session ${stats.nextSession}`;
   document.getElementById('header-week-badge').textContent = `W${stats.blockWeek}`;
 
-  // Stats
-  document.getElementById('stat-week').textContent = stats.blockWeek;
-  document.getElementById('stat-sessions').textContent = stats.thisWeek;
-  document.getElementById('stat-streak').textContent = stats.streak;
-
-  // Session tag
-  document.getElementById('home-session-tag').textContent = `Session ${stats.nextSession}`;
-
-  // Session exercises list
-  document.getElementById('home-session-list').innerHTML = session.exercises.map(ex => {
-    const config = EXERCISES[ex.id];
-    return `
-      <div class="session-item">
-        <div class="session-item-left">
-          <span class="session-item-name">${config.name}</span>
-          <span class="session-item-muscle">${config.muscleShort}</span>
-        </div>
-        <span class="session-item-weight">${ex.weight > 0 ? ex.weight + 'kg' : 'BW'}</span>
-      </div>
-    `;
-  }).join('');
-
-  // Start button
-  document.getElementById('btn-start').onclick = () => {
-    initAudio();
-    startWorkout(stats.nextSession);
-  };
-
-  // Muscle coverage (intensity-weighted)
+  // Muscle coverage
   const { coverage, muscleGroups } = getMuscleCoverage();
-  document.getElementById('muscle-grid').innerHTML = muscleGroups.map(m => {
+  const muscleHtml = muscleGroups.map(m => {
     const pct = Math.round((coverage[m] || 0) * 100);
+    const color = MG_COLORS[m] || 'var(--green)';
     const level = pct >= 80 ? 'high' : pct >= 40 ? 'mid' : pct > 0 ? 'low' : '';
     return `
-      <div class="muscle-cell ${level}">
-        <div class="muscle-cell-name">${m}</div>
+      <div class="muscle-cell ${level}" style="--mg-color: ${color}">
         <div class="muscle-cell-bar"><div class="muscle-cell-fill" style="width:${pct}%"></div></div>
+        <div class="muscle-cell-name">${m}</div>
         <div class="muscle-cell-pct">${pct}%</div>
       </div>
     `;
   }).join('');
+
+  // Compact session preview — show first 4 exercises, rest collapsed
+  const previewCount = 4;
+  const previewExercises = session.exercises.slice(0, previewCount);
+  const remainingCount = session.exercises.length - previewCount;
+  const sessionPreviewHtml = previewExercises.map(ex => {
+    const config = EXERCISES[ex.id];
+    const primaryMuscle = config.muscles ? Object.keys(config.muscles)[0] : '';
+    const color = MG_COLORS[primaryMuscle] || 'var(--text-muted)';
+    return `
+      <div class="session-preview-item">
+        <div class="session-preview-dot" style="background:${color}"></div>
+        <span class="session-preview-name">${config.name}</span>
+        <span class="session-preview-weight">${ex.weight > 0 ? ex.weight + 'kg' : 'BW'}</span>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="home-stats-row">
+      <div class="home-stat">
+        <div class="home-stat-value">${stats.streak}</div>
+        <div class="home-stat-label">Day Streak</div>
+      </div>
+      <div class="home-stat">
+        <div class="home-stat-value">${stats.thisWeek}</div>
+        <div class="home-stat-label">This Week</div>
+      </div>
+      <div class="home-stat">
+        <div class="home-stat-value">W${stats.blockWeek}</div>
+        <div class="home-stat-label">Block</div>
+      </div>
+    </div>
+
+    <div class="card card-coverage">
+      <div class="card-top">
+        <span class="card-label">Muscle Coverage</span>
+        <span class="card-sub">Last 7 days</span>
+      </div>
+      <div class="muscle-grid">${muscleHtml}</div>
+    </div>
+
+    <div class="card card-glow card-next-session">
+      <div class="card-top">
+        <span class="card-label">${session.name}</span>
+        <span class="tag tag-green">Up Next</span>
+      </div>
+      <div class="session-preview">${sessionPreviewHtml}</div>
+      ${remainingCount > 0 ? `<div class="session-preview-more">+${remainingCount} more exercises</div>` : ''}
+      <button class="btn btn-primary btn-xl" id="btn-start">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+        Start Workout
+      </button>
+    </div>
+  `;
+
+  document.getElementById('btn-start').onclick = () => {
+    initAudio();
+    startWorkout(stats.nextSession);
+  };
 }
 
 // ============================================================
@@ -1401,15 +1443,33 @@ function renderExercises(query) {
     return;
   }
 
-  container.innerHTML = Object.entries(groups).map(([group, exercises]) => `
-    <div class="group-header" data-group="${group}">${group}</div>
-    ${exercises.map(ex => `
-      <div class="ex-card" data-exid="${ex.id}">
-        <div class="ex-card-name">${ex.name}</div>
-        <div class="ex-card-detail">${ex.tempo} \u00B7 ${ex.defaultWeight > 0 ? ex.defaultWeight + 'kg' : 'Bodyweight'}</div>
+  // Group color map
+  const groupColors = {
+    'Posterior Chain (Power)': 'var(--mg-glutes)', 'Chest': 'var(--mg-chest)',
+    'Back': 'var(--mg-back)', 'Legs (Quad)': 'var(--mg-quads)',
+    'Posterior Chain (Hypertrophy)': 'var(--mg-hamstrings)', 'Shoulders': 'var(--mg-shoulders)',
+    'Biceps': 'var(--mg-biceps)', 'Triceps': 'var(--mg-triceps)', 'Core': 'var(--mg-core)',
+    'Conditioning': 'var(--green)', 'Mobility': 'var(--cyan)', 'Warm-Up': 'var(--text-muted)'
+  };
+
+  container.innerHTML = Object.entries(groups).map(([group, exercises]) => {
+    const color = groupColors[group] || 'var(--text-dim)';
+    return `
+      <div class="group-header" data-group="${group}" style="--group-color: ${color}">
+        <span class="group-header-dot" style="background:${color}"></span>
+        ${group}
+        <span class="group-header-count">${exercises.length}</span>
       </div>
-    `).join('')}
-  `).join('');
+      <div class="ex-grid">
+        ${exercises.map(ex => `
+          <div class="ex-card" data-exid="${ex.id}" style="--card-accent: ${color}">
+            <div class="ex-card-name">${ex.name}</div>
+            <div class="ex-card-detail">${ex.defaultWeight > 0 ? ex.defaultWeight + 'kg' : 'BW'}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
 
   // Click handlers
   container.querySelectorAll('.ex-card').forEach(card => {

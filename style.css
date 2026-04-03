@@ -27,6 +27,17 @@
   --purple: #a78bfa;
   --pink: #f472b6;
   --cyan: #22d3ee;
+  /* Muscle group accent colors */
+  --mg-glutes: #f472b6;
+  --mg-hamstrings: #e879f9;
+  --mg-quads: #3b82f6;
+  --mg-core: #f59e0b;
+  --mg-chest: #ef4444;
+  --mg-back: #a78bfa;
+  --mg-shoulders: #22d3ee;
+  --mg-biceps: #fb923c;
+  --mg-triceps: #f97316;
+  --mg-forearms: #84cc16;
   --radius: 16px;
   --radius-sm: 10px;
   --radius-xs: 6px;
@@ -315,11 +326,92 @@ body {
 
 .mono { font-family: var(--font-mono); }
 
+/* === HOME STATS (hero numbers) === */
+.home-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.home-stat {
+  text-align: center;
+  padding: 20px 8px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.home-stat-value {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--green-bright);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.home-stat-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
 /* === NEXT SESSION CARD === */
 .card-next-session {
   background: linear-gradient(180deg, rgba(34,197,94,0.04) 0%, var(--glass-bg) 40%);
 }
 
+/* === SESSION PREVIEW (compact) === */
+.session-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 16px;
+}
+
+.session-preview-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(63,63,70,0.2);
+  font-size: 13px;
+}
+
+.session-preview-item:last-child { border-bottom: none; }
+
+.session-preview-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.session-preview-name {
+  flex: 1;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.session-preview-weight {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.session-preview-more {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 6px 0 12px;
+}
+
+/* Legacy session list (workout view) */
 .session-list {
   margin-bottom: 16px;
 }
@@ -403,27 +495,35 @@ body {
   margin-top: 2px;
 }
 
-/* Intensity levels */
-.muscle-cell.low {
-  border-color: rgba(245, 158, 11, 0.3);
-  background: rgba(245, 158, 11, 0.06);
+/* Intensity levels — uses --mg-color set per cell */
+.muscle-cell .muscle-cell-fill {
+  background: var(--mg-color, var(--text-muted));
+  opacity: 0.4;
 }
-.muscle-cell.low .muscle-cell-name { color: var(--warning); }
-.muscle-cell.low .muscle-cell-fill { background: var(--warning); }
 
-.muscle-cell.mid {
-  border-color: rgba(59, 130, 246, 0.3);
-  background: rgba(59, 130, 246, 0.06);
-}
-.muscle-cell.mid .muscle-cell-name { color: var(--blue-bright); }
-.muscle-cell.mid .muscle-cell-fill { background: var(--blue); }
-
+.muscle-cell.low,
+.muscle-cell.mid,
 .muscle-cell.high {
-  border-color: rgba(34, 197, 94, 0.3);
-  background: rgba(34, 197, 94, 0.06);
+  border-color: color-mix(in srgb, var(--mg-color) 30%, transparent);
+  background: color-mix(in srgb, var(--mg-color) 6%, transparent);
 }
-.muscle-cell.high .muscle-cell-name { color: var(--green-bright); }
-.muscle-cell.high .muscle-cell-fill { background: var(--green); }
+
+.muscle-cell.low .muscle-cell-fill { opacity: 0.5; }
+.muscle-cell.mid .muscle-cell-fill { opacity: 0.7; }
+.muscle-cell.high .muscle-cell-fill { opacity: 1; }
+
+.muscle-cell.low .muscle-cell-name,
+.muscle-cell.mid .muscle-cell-name,
+.muscle-cell.high .muscle-cell-name {
+  color: var(--mg-color);
+}
+
+.muscle-cell.low .muscle-cell-pct,
+.muscle-cell.mid .muscle-cell-pct,
+.muscle-cell.high .muscle-cell-pct {
+  color: var(--mg-color);
+  opacity: 0.8;
+}
 
 /* === BUTTONS === */
 .btn {
@@ -1193,48 +1293,76 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1.2px;
-  padding: 16px 0 8px;
+  padding: 20px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--group-color, var(--text-dim));
 }
 
-/* Color-coded group headers */
-.group-header[data-group="Posterior Chain (Power)"] { color: var(--green); }
-.group-header[data-group="Chest"] { color: var(--danger); }
-.group-header[data-group="Back"] { color: var(--blue-bright); }
-.group-header[data-group="Legs (Quad)"] { color: var(--warning); }
-.group-header[data-group="Posterior Chain (Hypertrophy)"] { color: var(--cyan); }
-.group-header[data-group="Shoulders"] { color: var(--purple); }
-.group-header[data-group="Biceps"] { color: var(--pink); }
-.group-header[data-group="Triceps"] { color: #fb923c; }
-.group-header[data-group="Core"] { color: var(--green-bright); }
-.group-header[data-group="Warm-Up"] { color: var(--text-muted); }
+.group-header-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.group-header-count {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+  margin-left: auto;
+}
+
+/* 2-column exercise grid */
+.ex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 4px;
+}
 
 .ex-card {
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  padding: 14px 12px;
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: var(--shadow-sm);
   -webkit-tap-highlight-color: transparent;
+  position: relative;
+  overflow: hidden;
+}
+
+.ex-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--card-accent, var(--border));
+  opacity: 0.6;
 }
 
 .ex-card:active {
   background: var(--bg-card-hover);
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .ex-card-name {
-  font-weight: 700;
-  font-size: 14px;
-  margin-bottom: 2px;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.3;
+  margin-bottom: 6px;
 }
 
 .ex-card-detail {
-  font-size: 12px;
+  font-size: 11px;
+  font-family: var(--font-mono);
   color: var(--text-muted);
+  font-weight: 500;
 }
 
 /* Exercise detail view */
