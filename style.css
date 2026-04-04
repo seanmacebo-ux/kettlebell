@@ -2,22 +2,26 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg: #09090b;
-  --bg-raised: #0f0f12;
-  --bg-card: rgba(24, 24, 27, 0.7);
-  --bg-card-solid: #18181b;
-  --bg-card-hover: #1f1f23;
-  --bg-input: #1c1c20;
-  --border: rgba(63, 63, 70, 0.5);
-  --border-solid: #3f3f46;
-  --border-light: #52525b;
-  --text: #fafafa;
-  --text-dim: #a1a1aa;
-  --text-muted: #71717a;
-  --green: #22c55e;
-  --green-bright: #4ade80;
-  --green-glow: rgba(34, 197, 94, 0.15);
-  --green-glow-strong: rgba(34, 197, 94, 0.3);
+  /* Warm dark palette */
+  --bg: #0d0b09;
+  --bg-raised: #151210;
+  --bg-card: rgba(28, 24, 20, 0.75);
+  --bg-card-solid: #1c1814;
+  --bg-card-hover: #252018;
+  --bg-input: #1e1a16;
+  --border: rgba(80, 68, 55, 0.45);
+  --border-solid: #3d3429;
+  --border-light: #5a4d40;
+  /* Warm text */
+  --text: #f5f0eb;
+  --text-dim: #b5a99a;
+  --text-muted: #7a6e62;
+  /* Primary — warm amber/orange */
+  --green: #f59e0b;
+  --green-bright: #fbbf24;
+  --green-glow: rgba(245, 158, 11, 0.15);
+  --green-glow-strong: rgba(245, 158, 11, 0.3);
+  /* Secondary */
   --blue: #3b82f6;
   --blue-bright: #60a5fa;
   --blue-glow: rgba(59, 130, 246, 0.2);
@@ -27,26 +31,26 @@
   --purple: #a78bfa;
   --pink: #f472b6;
   --cyan: #22d3ee;
-  /* Muscle group accent colors */
+  /* Muscle group accent colors — warm-shifted */
   --mg-glutes: #f472b6;
-  --mg-hamstrings: #e879f9;
-  --mg-quads: #3b82f6;
-  --mg-core: #f59e0b;
-  --mg-chest: #ef4444;
+  --mg-hamstrings: #c084fc;
+  --mg-quads: #60a5fa;
+  --mg-core: #fbbf24;
+  --mg-chest: #f87171;
   --mg-back: #a78bfa;
-  --mg-shoulders: #22d3ee;
+  --mg-shoulders: #38bdf8;
   --mg-biceps: #fb923c;
   --mg-triceps: #f97316;
-  --mg-forearms: #84cc16;
+  --mg-forearms: #a3e635;
   --radius: 16px;
   --radius-sm: 10px;
   --radius-xs: 6px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
-  --shadow-card: 0 4px 16px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.03);
-  --shadow-glow-green: 0 0 20px var(--green-glow), 0 0 60px rgba(34,197,94,0.05);
-  --glass-bg: rgba(24, 24, 27, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.06);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-card: 0 4px 16px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.02);
+  --shadow-glow-green: 0 0 20px var(--green-glow), 0 0 60px rgba(245,158,11,0.05);
+  --glass-bg: rgba(28, 24, 20, 0.6);
+  --glass-border: rgba(255, 245, 230, 0.06);
   --glass-blur: 16px;
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
@@ -87,7 +91,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(9, 9, 11, 0.8);
+  background: rgba(13, 11, 9, 0.8);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border);
@@ -141,7 +145,7 @@ body {
 .badge-green {
   background: var(--green-glow-strong);
   color: var(--green-bright);
-  border: 1px solid rgba(34,197,94,0.3);
+  border: 1px solid rgba(245,158,11,0.3);
 }
 
 .badge-dim {
@@ -162,7 +166,7 @@ body {
 .tag-green {
   background: var(--green-glow-strong);
   color: var(--green-bright);
-  border: 1px solid rgba(34,197,94,0.3);
+  border: 1px solid rgba(245,158,11,0.3);
 }
 
 /* === SIDEBAR (desktop) === */
@@ -177,7 +181,7 @@ body {
   left: 0;
   right: 0;
   z-index: 100;
-  background: rgba(9, 9, 11, 0.85);
+  background: rgba(13, 11, 9, 0.85);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border);
@@ -255,7 +259,7 @@ body {
 
 .card-glow {
   box-shadow: var(--shadow-card), var(--shadow-glow-green);
-  border: 1px solid rgba(34,197,94,0.12);
+  border: 1px solid rgba(245,158,11,0.12);
 }
 
 .card-top {
@@ -362,7 +366,7 @@ body {
 
 /* === NEXT SESSION CARD === */
 .card-next-session {
-  background: linear-gradient(180deg, rgba(34,197,94,0.04) 0%, var(--glass-bg) 40%);
+  background: linear-gradient(180deg, rgba(245,158,11,0.04) 0%, var(--glass-bg) 40%);
 }
 
 /* === SESSION PREVIEW (compact) === */
@@ -543,9 +547,10 @@ body {
 .btn:active { transform: scale(0.97); }
 
 .btn-primary {
-  background: linear-gradient(135deg, #16a34a 0%, #22c55e 50%, #4ade80 100%);
-  color: #000;
-  box-shadow: 0 4px 15px rgba(34,197,94,0.3), inset 0 1px 0 rgba(255,255,255,0.2);
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fbbf24 100%);
+  color: #1a1208;
+  font-weight: 700;
+  box-shadow: 0 4px 15px rgba(245,158,11,0.3), inset 0 1px 0 rgba(255,255,255,0.2);
 }
 
 .btn-secondary {
@@ -719,7 +724,7 @@ body {
 .meta-tag-muscle {
   color: var(--green-bright);
   background: var(--green-glow);
-  border-color: rgba(34,197,94,0.2);
+  border-color: rgba(245,158,11,0.2);
 }
 
 .meta-tag-tempo {
@@ -844,7 +849,7 @@ body {
 
 .timer-area.phase-work .timer-glow {
   opacity: 1;
-  background: radial-gradient(circle, rgba(34,197,94,0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(245,158,11,0.15) 0%, transparent 70%);
 }
 
 .timer-area.phase-rest .timer-glow {
@@ -1121,7 +1126,7 @@ body {
   width: 80px;
   height: 80px;
   margin: 0 auto 20px;
-  background: linear-gradient(135deg, #16a34a, #4ade80);
+  background: linear-gradient(135deg, #d97706, #fbbf24);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -1520,7 +1525,7 @@ body {
 }
 
 .block-week-item.completed .block-week-num { color: var(--green); }
-.block-week-item.completed { border-color: rgba(34,197,94,0.2); }
+.block-week-item.completed { border-color: rgba(245,158,11,0.2); }
 
 /* History */
 .history-card {
@@ -1644,7 +1649,7 @@ body {
     left: 0;
     bottom: 0;
     width: 220px;
-    background: rgba(9,9,11,0.9);
+    background: rgba(13,11,9,0.9);
     backdrop-filter: blur(20px);
     border-right: 1px solid var(--border);
     z-index: 50;
@@ -1811,7 +1816,7 @@ body {
 }
 
 .warmup-step-row.completed .warmup-step-indicator {
-  background: rgba(34, 197, 94, 0.3);
+  background: rgba(245, 158, 11, 0.3);
   color: var(--green);
 }
 
@@ -2035,7 +2040,7 @@ body {
 }
 
 .rotation-dot.done {
-  background: rgba(34, 197, 94, 0.15);
+  background: rgba(245, 158, 11, 0.15);
   border-color: var(--green);
   color: var(--green-bright);
 }

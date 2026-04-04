@@ -308,7 +308,7 @@ function initParticles() {
 
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(34, 197, 94, ${p.alpha})`;
+      ctx.fillStyle = `rgba(245, 158, 11, ${p.alpha})`;
       ctx.fill();
     });
 
@@ -322,7 +322,7 @@ function initParticles() {
           ctx.beginPath();
           ctx.moveTo(particles[i].x, particles[i].y);
           ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.strokeStyle = `rgba(34, 197, 94, ${0.04 * (1 - dist / 120)})`;
+          ctx.strokeStyle = `rgba(245, 158, 11, ${0.04 * (1 - dist / 120)})`;
           ctx.lineWidth = 0.5;
           ctx.stroke();
         }
