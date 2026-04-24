@@ -205,6 +205,10 @@ function playCountdown() {
   beep(600, 0.08);
 }
 
+function playPrepBeep() {
+  beep(520, 0.12, 0.2);
+}
+
 function playSwitch() {
   beep(500, 0.15);
   setTimeout(() => beep(700, 0.15), 150);
@@ -219,14 +223,7 @@ function vibrate(pattern) {
 // VIDEO MODAL
 // ============================================================
 function openVideoModal(videoSrc, fallbackUrl, aspect) {
-  if (!videoSrc && !fallbackUrl) return;
-
-  // If no local video, fall back to opening URL in browser
-  const isLocal = videoSrc && !videoSrc.startsWith('http');
-  if (!isLocal && fallbackUrl) {
-    window.open(fallbackUrl, '_blank');
-    return;
-  }
+  if (!videoSrc) return;
 
   const isPortrait = aspect !== 'landscape';
   const overlay = document.createElement('div');
@@ -246,24 +243,30 @@ function openVideoModal(videoSrc, fallbackUrl, aspect) {
 
   document.body.appendChild(overlay);
 
+  const modal = overlay.querySelector('.video-modal');
   const video = overlay.querySelector('video');
 
-  // Handle missing video file — fall back to external URL
+  const close = () => { try { video.pause(); } catch {} overlay.remove(); };
+
+  // If file is missing, replace the video with an honest "coming soon" state
   video.addEventListener('error', () => {
-    if (fallbackUrl) {
-      overlay.remove();
-      window.open(fallbackUrl, '_blank');
-    }
+    video.remove();
+    const placeholder = document.createElement('div');
+    placeholder.className = 'video-placeholder';
+    placeholder.innerHTML = `
+      <div class="video-placeholder-icon">&#127909;</div>
+      <div class="video-placeholder-title">Form video coming soon</div>
+      <div class="video-placeholder-sub">This clip hasn't been added yet.</div>
+    `;
+    modal.appendChild(placeholder);
   });
 
   video.play().catch(() => {});
 
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) { video.pause(); overlay.remove(); }
+    if (e.target === overlay) close();
   });
-  overlay.querySelector('.video-modal-close').onclick = () => {
-    video.pause(); overlay.remove();
-  };
+  overlay.querySelector('.video-modal-close').onclick = close;
 }
 
 // ============================================================
@@ -466,8 +469,7 @@ function renderWorkoutIdle() {
   const container = document.getElementById('workout-container');
   container.innerHTML = `
     <div class="empty-state">
-      <p class="empty-state-text">No active workout</p>
-      <p class="empty-state-text" style="margin-bottom:20px">Start your next session from the Home tab</p>
+      <p class="empty-state-text" style="margin-bottom:20px">No active workout</p>
       <button class="btn btn-primary btn-lg" id="workout-idle-start">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
         Start Session ${stats.nextSession}
@@ -751,20 +753,14 @@ function showTransitionRest() {
 function startAutoFlow() {
   state.autoFlowPhase = 'prep';
 
-  // 10 second prep countdown before work starts
+  // Short delay, then start the prep countdown in its own phase
   setTimeout(() => {
-    if (state.autoFlowPhase !== 'prep' || state.view !== 'workout') return;
+    if (state.autoFlowPhase !== 'prep' || state.view !== 'workout' || !state.workout) return;
 
-    // Start the prep countdown
     state.prepTimerActive = true;
-    startTimerTick(TIMER_CONFIGS.transition.prepDuration, 'work');
-
-    // Update phase label to show GET READY
-    const phaseEl = document.getElementById('timer-phase');
-    if (phaseEl) {
-      phaseEl.textContent = 'GET READY';
-      phaseEl.className = 'timer-phase-label work';
-    }
+    playPrepBeep();
+    vibrate(80);
+    startTimerTick(TIMER_CONFIGS.transition.prepDuration, 'prep');
   }, 500);
 }
 
@@ -1258,6 +1254,7 @@ function updateTimerUI() {
     phaseEl.className = 'timer-phase-label';
     if (state.timerPhase === 'work') { phaseEl.classList.add('work'); phaseEl.textContent = 'WORK'; }
     else if (state.timerPhase === 'rest') { phaseEl.classList.add('rest'); phaseEl.textContent = 'REST'; }
+    else if (state.timerPhase === 'prep') { phaseEl.classList.add('prep'); phaseEl.textContent = 'GET READY'; }
     else if (state.timerPhase === 'done') { phaseEl.classList.add('done'); phaseEl.textContent = 'DONE'; }
     else { phaseEl.classList.add('ready'); phaseEl.textContent = 'READY'; }
   }
@@ -1269,13 +1266,15 @@ function updateTimerUI() {
     ring.style.strokeDasharray = circumference;
     ring.style.strokeDashoffset = circumference * (1 - progress);
     ring.classList.toggle('rest', state.timerPhase === 'rest');
+    ring.classList.toggle('prep', state.timerPhase === 'prep');
   }
 
   // Area glow
   if (area) {
-    area.classList.remove('phase-work', 'phase-rest');
+    area.classList.remove('phase-work', 'phase-rest', 'phase-prep');
     if (state.timerPhase === 'work') area.classList.add('phase-work');
     else if (state.timerPhase === 'rest') area.classList.add('phase-rest');
+    else if (state.timerPhase === 'prep') area.classList.add('phase-prep');
   }
 
   // Round label
