@@ -1,4 +1,4 @@
-const APP_CACHE = 'kettlebell-app-v4';
+const APP_CACHE = 'kettlebell-app-v5';
 const VIDEO_CACHE = 'kettlebell-videos-v1';
 // Use relative paths so it works both on localhost and GitHub Pages (/kettlebell/)
 const APP_ASSETS = ['./', './index.html', './style.css', './app.js', './exercises.js', './manifest.json'];

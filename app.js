@@ -248,16 +248,26 @@ function openVideoModal(videoSrc, fallbackUrl, aspect) {
 
   const close = () => { try { video.pause(); } catch {} overlay.remove(); };
 
-  // If file is missing, replace the video with an honest "coming soon" state
+  // If file is missing, fall back to external link if available, otherwise placeholder
   video.addEventListener('error', () => {
     video.remove();
     const placeholder = document.createElement('div');
     placeholder.className = 'video-placeholder';
-    placeholder.innerHTML = `
-      <div class="video-placeholder-icon">&#127909;</div>
-      <div class="video-placeholder-title">Form video coming soon</div>
-      <div class="video-placeholder-sub">This clip hasn't been added yet.</div>
-    `;
+    if (fallbackUrl) {
+      const host = (() => { try { return new URL(fallbackUrl).hostname.replace(/^www\./, ''); } catch { return 'external'; } })();
+      placeholder.innerHTML = `
+        <div class="video-placeholder-icon">&#127909;</div>
+        <div class="video-placeholder-title">Local clip unavailable</div>
+        <div class="video-placeholder-sub">Watch the original on ${host}</div>
+        <a class="video-placeholder-link" href="${fallbackUrl}" target="_blank" rel="noopener noreferrer">Open Form Video &#8599;</a>
+      `;
+    } else {
+      placeholder.innerHTML = `
+        <div class="video-placeholder-icon">&#127909;</div>
+        <div class="video-placeholder-title">Form video coming soon</div>
+        <div class="video-placeholder-sub">This clip hasn't been added yet.</div>
+      `;
+    }
     modal.appendChild(placeholder);
   });
 
