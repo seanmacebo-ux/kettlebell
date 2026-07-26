@@ -54,6 +54,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           <span>Progress</span>
         </button>
+        <button class="sidebar-btn" data-view="prog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+          <span>Program</span>
+        </button>
         <button class="sidebar-btn" data-view="fuel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
           <span>Fuel</span>
@@ -99,6 +103,13 @@
         </div>
       </section>
 
+      <!-- PROGRAM -->
+      <section id="view-prog" class="view">
+        <div class="view-inner">
+          <div id="prog-container"></div>
+        </div>
+      </section>
+
       <!-- FUEL -->
       <section id="view-fuel" class="view">
         <div class="view-inner">
@@ -132,6 +143,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         <span>Progress</span>
       </button>
+      <button class="bnav-btn" data-view="prog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+        <span>Program</span>
+      </button>
       <button class="bnav-btn" data-view="fuel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
         <span>Fuel</span>
@@ -144,6 +159,7 @@
   </div>
 
   <script type="module" src="app.js"></script>
+  <script type="module" src="program.js"></script>
   <script type="module" src="nutrition.js"></script>
   <script type="module" src="science.js"></script>
 </body>
