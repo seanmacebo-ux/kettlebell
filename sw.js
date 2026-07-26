@@ -1,7 +1,7 @@
-const APP_CACHE = 'kettlebell-app-v8';
+const APP_CACHE = 'kettlebell-app-v9';
 const VIDEO_CACHE = 'kettlebell-videos-v1';
 // Use relative paths so it works both on localhost and GitHub Pages (/kettlebell/)
-const APP_ASSETS = ['./', './index.html', './style.css', './app.js', './exercises.js', './nutrition.js', './pregnancy.js', './science.js', './manifest.json'];
+const APP_ASSETS = ['./', './index.html', './style.css', './app.js', './exercises.js', './nutrition.js', './science.js', './manifest.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP_CACHE).then(c => c.addAll(APP_ASSETS)));
